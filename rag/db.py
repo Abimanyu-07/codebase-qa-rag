@@ -28,6 +28,9 @@ SCHEMA_STATEMENTS = [
         ON chunks USING hnsw (embedding vector_cosine_ops)
     """,
     "CREATE INDEX IF NOT EXISTS chunks_repo_path ON chunks (repo, path)",
+    # Full-text search column, generated automatically from content
+    "ALTER TABLE chunks ADD COLUMN IF NOT EXISTS tsv tsvector GENERATED ALWAYS AS (to_tsvector('english', content)) STORED",
+    "CREATE INDEX IF NOT EXISTS chunks_tsv_gin ON chunks USING GIN (tsv)",
 ]
 
 
