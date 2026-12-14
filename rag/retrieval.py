@@ -60,3 +60,24 @@ def keyword_search(question: str, repo: str, k: int = 5) -> list[Hit]:
             (query, repo, query, k),
         ).fetchall()
     return [Hit(*row) for row in rows]
+
+RRF_K = 60
+
+
+def rrf_fuse(result_lists: list[list[Hit]], rrf_k: int = RRF_K, top_n: int = 5) -> list[Hit]:
+    """Combine ranked lists by rank position, not by raw score."""
+    fused: dict[int, float] = {}
+    first_seen: dict[int, Hit] = {}
+    for results in result_lists:
+        for rank, hit in enumerate(results, start=1):
+            fused[hit.id] = fused.get(hit.id, 0.0) + 1.0 / (rrf_k + rank)
+            first_seen.setdefault(hit.id, hit)
+    best_ids = sorted(fused, key=fused.get, reverse=True)[:top_n]
+    return [first_seen[i] for i in best_ids]
+
+
+def hybrid_search(question: str, repo: str, k: int = 5, candidates: int = 20) -> list[Hit]:
+    """Run both searches, then fuse the two ranked lists."""
+    vector_hits = vector_search(question, repo, k=candidates)
+    keyword_hits = keyword_search(question, repo, k=candidates)
+    return rrf_fuse([vector_hits, keyword_hits], top_n=k)
